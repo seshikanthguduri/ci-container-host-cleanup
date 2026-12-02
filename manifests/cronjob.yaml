@@ -1,0 +1,43 @@
+# Cleanup CronJob: closes out finished CI job pods on shared container hosts.
+#
+# Key settings and why:
+#   schedule "*/15 * * * *"      - frequent enough that leftovers never pile up.
+#   concurrencyPolicy: Forbid    - runs never overlap; cleanup is idempotent,
+#                                  but two concurrent runs gain nothing.
+#   ttlSecondsAfterFinished: 300 - the cleanup Job itself is garbage-collected
+#                                  shortly after it finishes (same pattern,
+#                                  applied to the cleaner).
+#   successfulJobsHistoryLimit / failedJobsHistoryLimit - small audit trail.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ci-host-cleanup
+  namespace: ci-system
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 300
+      backoffLimit: 1
+      template:
+        spec:
+          serviceAccountName: ci-host-cleanup
+          restartPolicy: Never
+          containers:
+            - name: cleanup
+              # Build from the Dockerfile in this repo; pin a real tag in use.
+              image: ci-host-cleanup:latest
+              args:
+                - "--no-dry-run"
+                - "--min-age-seconds"
+                - "900"
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "250m"
+                  memory: "256Mi"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3

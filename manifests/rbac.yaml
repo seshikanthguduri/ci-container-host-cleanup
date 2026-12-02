@@ -1,0 +1,30 @@
+# Least-privilege RBAC for the cleanup job.
+# It can list and delete pods, and nothing else, and only pods carrying the
+# CI opt-in label are ever selected by the policy in cleanup/select.py.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-host-cleanup
+  namespace: ci-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ci-host-cleanup
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ci-host-cleanup
+subjects:
+  - kind: ServiceAccount
+    name: ci-host-cleanup
+    namespace: ci-system
+roleRef:
+  kind: ClusterRole
+  name: ci-host-cleanup
+  apiGroup: rbac.authorization.k8s.io
